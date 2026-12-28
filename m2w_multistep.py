@@ -69,6 +69,43 @@ def choose(reader, task, history, img, listing, ocr_text, n, use_ocr):
     return i if 0 <= i < n else None
 
 
+
+def responsibility(F, win):
+    """Repair-restricted degree of responsibility of every corrupted site.
+
+    win maps each nonempty restoration set S (a frozenset of sites) to 1 if
+    restoring S repairs the failure.  A site x is critical under a contingency
+    W (a set of other corrupted sites that are restored) when restoring W
+    leaves the failure and restoring W plus x repairs it; dr(x) = 1/(1 + min |W|)
+    over such W, and 0 if there is none.  This direct form needs no
+    monotonicity.  The closed form 1/min{|R| : R minimal repair, x in R} is
+    returned alongside it; the two agree whenever repair is monotone."""
+    w = dict(win)
+    w[frozenset()] = 0
+    good = [S for S, v in w.items() if v]
+    dmin = [S for S in good if not any(Q < S for Q in good)]
+    direct, closed = {}, {}
+    for x in sorted(F):
+        rest = sorted(set(F) - {x})
+        k = None
+        for r in range(0, len(rest) + 1):
+            for W in itertools.combinations(rest, r):
+                W = frozenset(W)
+                if not w.get(W, 0) and w.get(W | {x}, 0):
+                    k = r
+                    break
+            if k is not None:
+                break
+        direct[x] = 0.0 if k is None else 1.0 / (1 + k)
+        sizes = [len(R) for R in dmin if x in R]
+        closed[x] = 1.0 / min(sizes) if sizes else 0.0
+    return direct, closed
+
+
+def site_key(x):
+    return "%s:%s" % x
+
+
 def subsets(F):
     F = sorted(F)
     return [frozenset(c) for r in range(len(F) + 1)
@@ -204,6 +241,11 @@ def main():
             r["enum_seconds"] = time.time() - s0
             r["enum_interventions"] = len(win)
             good = [S for S, w in win.items() if w]
+            r["decisive_sets"] = sorted(sorted(site_key(x) for x in S) for S in good)
+            _dd, _dc = responsibility(F, win)
+            r["dr_direct"] = {site_key(x): v for x, v in _dd.items()}
+            r["dr_closed"] = {site_key(x): v for x, v in _dc.items()}
+            r["dr_agree"] = int(all(abs(_dd[x] - _dc[x]) < 1e-9 for x in _dd))
             Dm = [S for S in good if not any(Q < S for Q in good)]
             r["Dstar"] = [sorted(map(list, S)) for S in Dm]
             r["Dstar_sizes"] = sorted(len(S) for S in Dm)

@@ -94,11 +94,12 @@ class VLMJudge:
 
 
 class APIJudge:
-    def __init__(self, model):
+    def __init__(self, model, thinking="disabled"):
         from openai import OpenAI
         self.c = OpenAI(api_key=os.environ["DEEPSEEK_API_KEY"],
                         base_url="https://api.deepseek.com")
         self.m = model
+        self.thinking = thinking
 
     def __call__(self, steps, answer):
         txt = prompt_text(steps, answer, False)
@@ -106,8 +107,9 @@ class APIJudge:
             try:
                 r = self.c.chat.completions.create(
                     model=self.m, messages=[{"role": "user", "content": txt}],
-                    max_tokens=120, temperature=0,
-                    extra_body={"thinking": {"type": "disabled"}})
+                    max_tokens=120 if self.thinking == "disabled" else 8000,
+                    temperature=0,
+                    extra_body={"thinking": {"type": self.thinking}})
                 return r.choices[0].message.content or ""
             except Exception as e:
                 time.sleep(5 * (k + 1))
@@ -120,11 +122,12 @@ def main():
     ap.add_argument("--judge_model", default=None)
     ap.add_argument("--api", default=None)
     ap.add_argument("--api_model", default="deepseek-flash")
+    ap.add_argument("--api_thinking", default="disabled", choices=["disabled", "enabled"])
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     D = json.load(open(a.inp))
     info, T = D["args"]["info"], D["args"]["T"]
-    judge = APIJudge(a.api_model) if a.api else VLMJudge(a.judge_model)
+    judge = APIJudge(a.api_model, a.api_thinking) if a.api else VLMJudge(a.judge_model)
     rows = []
     for r in D["rows"]:
         if not (r.get("clean_ok") and r.get("fail")):

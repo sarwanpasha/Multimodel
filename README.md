@@ -66,8 +66,8 @@ double faults with D\* = {F}.
 
 | Setting | Script | Notes |
 |---|---|---|
-| Controlled charts | `chart_ctrl.py` | `--info dup`, `codedup`, `split`, or `codeonly`; same fault mechanism in all four; `--temp` and `--reps` for sampled decoding |
-| Multi-step chart episodes | `chain_chart.py` | chained lookups so that an early misread changes later steps; `--T` steps, `--n_fault_steps`, `--fault_steps early` |
+| Controlled charts | `chart_ctrl.py`, `ctrl_manip.py` | `--info dup`, `codedup`, `split`, or `codeonly`; same fault mechanism in all four; `--temp` and `--reps` for sampled decoding; `ctrl_manip.py` checks what the chart alone and the table alone can answer |
+| Multi-step chart episodes | `chain_chart.py` | chained lookups so that an early misread changes later steps; `--T` steps, `--n_fault_steps`, `--fault_steps early`; stores every decisive restoration set and the repair-restricted responsibility of each corrupted site |
 | Language-model judges | `judge_attr.py` | scores a local VLM judge (`--judge_model`) or an API judge (`--api deepseek`) against F and D\* on `chain_chart.py` output |
 | DocVQA, injected faults | `docvqa_v3.py` (uses `docvqa_v2.py`) | image and OCR transcript |
 | DocVQA, natural failures | `docvqa_organic.py` | low- vs high-resolution page and OCR |
@@ -78,7 +78,7 @@ double faults with D\* = {F}.
 | Receipts (CORD), API reader, sharding | `harness.py` | wraps the DocVQA and web scripts |
 | Original split-chart design | `chart_split.py` | |
 | Earlier chart episodes | `percept_vlm_pilot.py`, `percept_vlm_v2.py`, `percept_vlm_v3.py` | |
-| Analysis | `stoch_analysis.py`, `blame_errors.py`, `paper_tables.py`, `analyze_stability.py`, `sampling_stability.py` | run on saved result files, except `sampling_stability.py` |
+| Analysis | `stoch_analysis.py`, `blame_errors.py`, `paper_tables.py`, `paper_rev.py`, `analyze_stability.py`, `sampling_stability.py` | run on saved result files, except `sampling_stability.py` |
 | Utilities | `merge_shards.py`, `merge_api.py`, `analyze_r3.py` | merging shards, bootstrap summaries |
 
 ## Setup
@@ -139,6 +139,7 @@ python blame_errors.py blame_errors.json docvqa.json web_3ch.json web_natural.js
 
 Each script writes a JSON file with its arguments, a summary, and one record per
 trial, including the minimal repairs and the output of each blame procedure.
+`paper_rev.py RESULTS_DIR [REV_DIR]` adds item-clustered bootstrap intervals for natural versus injected comparisons, Holm-adjusted Fisher tests, exclusion counts, responsibility computed directly from the repair map, Shapley sets, and judge scores with partial credit and trivial baselines.
 `paper_tables.py RESULTS_DIR OUT.json` recomputes every summary statistic
 (rates, Wilson intervals, blame-error breakdowns) from a directory of these
 files, using the output names of the commands above with a reader suffix

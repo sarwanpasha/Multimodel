@@ -112,6 +112,8 @@ python stoch_analysis.py --inp "stoch_split_t*.json" --greedy ctrl_split.json --
 python chain_chart.py --model Qwen/Qwen2-VL-7B-Instruct --info split --T 5 --n_fault_steps 2 --episodes 300 --out chain_split.json
 python judge_attr.py --inp chain_split.json --judge_model Qwen/Qwen2.5-VL-7B-Instruct --out judge_split.json
 python judge_attr.py --inp chain_split.json --api deepseek --out judge_split_api.json
+# reasoning mode, 16 parallel requests; --resume re-queries only blank answers
+python judge_attr.py --inp chain_split.json --api deepseek --api_thinking enabled --workers 16 --resume judge_split_think.json --out judge_split_think.json
 
 # Documents, receipts, and web steps with injected double faults
 python docvqa_v3.py --model Qwen/Qwen2-VL-7B-Instruct --n_items 300 --out docvqa.json

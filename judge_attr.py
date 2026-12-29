@@ -94,26 +94,33 @@ class VLMJudge:
 
 
 class APIJudge:
-    def __init__(self, model, thinking="disabled"):
+    def __init__(self, model, thinking="disabled", max_tokens=None):
         from openai import OpenAI
         self.c = OpenAI(api_key=os.environ["DEEPSEEK_API_KEY"],
                         base_url="https://api.deepseek.com")
         self.m = model
         self.thinking = thinking
+        self.max_tokens = max_tokens or (120 if thinking == "disabled" else 32768)
 
-    def __call__(self, steps, answer):
+    def call(self, steps, answer):
+        """Return (text, status); status is the finish reason or the last error."""
         txt = prompt_text(steps, answer, False)
-        for k in range(4):
+        status = ""
+        for k in range(6):
             try:
                 r = self.c.chat.completions.create(
                     model=self.m, messages=[{"role": "user", "content": txt}],
-                    max_tokens=120 if self.thinking == "disabled" else 8000,
+                    max_tokens=self.max_tokens,
                     temperature=0,
                     extra_body={"thinking": {"type": self.thinking}})
-                return r.choices[0].message.content or ""
+                return r.choices[0].message.content or "", r.choices[0].finish_reason
             except Exception as e:
-                time.sleep(5 * (k + 1))
-        return ""
+                status = "%s: %s" % (type(e).__name__, str(e)[:120])
+                time.sleep(10 * (k + 1))
+        return "", status
+
+    def __call__(self, steps, answer):
+        return self.call(steps, answer)[0]
 
 
 def main():
@@ -123,18 +130,40 @@ def main():
     ap.add_argument("--api", default=None)
     ap.add_argument("--api_model", default="deepseek-flash")
     ap.add_argument("--api_thinking", default="disabled", choices=["disabled", "enabled"])
+    ap.add_argument("--api_max_tokens", type=int, default=None,
+                    help="completion budget; defaults to 120, or 32768 with thinking enabled")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="parallel requests for the API judge")
+    ap.add_argument("--resume", default=None,
+                    help="earlier output; rows with an answer are kept and only blank ones are re-queried")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     D = json.load(open(a.inp))
     info, T = D["args"]["info"], D["args"]["T"]
-    judge = APIJudge(a.api_model, a.api_thinking) if a.api else VLMJudge(a.judge_model)
-    rows = []
+    judge = APIJudge(a.api_model, a.api_thinking, a.api_max_tokens) if a.api else VLMJudge(a.judge_model)
+    todo = []
     for r in D["rows"]:
         if not (r.get("clean_ok") and r.get("fail")):
             continue
         ep = CH.make_episode(r["seed"], T, info)
-        st = trace(ep, r)
-        ans = judge(st, r["answer"])
+        todo.append((r, trace(ep, r)))
+    keep = {}
+    if a.resume and os.path.exists(a.resume):
+        keep = {x["seed"]: x for x in json.load(open(a.resume))["rows"] if x.get("raw")}
+    run = [x for x in todo if x[0]["seed"] not in keep]
+    if a.api:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max(1, a.workers)) as ex:
+            res = list(ex.map(lambda x: judge.call(x[1], x[0]["answer"]), run))
+    else:
+        res = [(judge(st, r["answer"]), "") for r, st in run]
+    got = {x[0]["seed"]: y for x, y in zip(run, res)}
+    rows = []
+    for r, st in todo:
+        if r["seed"] in keep:
+            rows.append(keep[r["seed"]])
+            continue
+        ans, status = got[r["seed"]]
         pred = parse(ans, T)
         F = frozenset((t, c) for t in r["fault_steps"] for c in CH.CHANNELS)
         Ds = [frozenset(map(tuple, S)) for S in r["Dstar"]]
@@ -146,7 +175,8 @@ def main():
                      "within_union": int(bool(pred) and pred <= U),
                      "steps_eq_faulted": int(psteps == sorted(r["fault_steps"])),
                      "first_step_ok": int(bool(psteps) and psteps[0] == min(r["fault_steps"])),
-                     "identifiable": r["identifiable"], "empty": int(not pred)})
+                     "identifiable": r["identifiable"], "empty": int(not pred),
+                     "status": status})
     def m(k, rs=rows):
         return float(np.mean([x[k] for x in rs])) if rs else None
     ide = [x for x in rows if x["identifiable"]]
@@ -155,7 +185,8 @@ def main():
             "within_union": m("within_union"), "steps_eq_faulted": m("steps_eq_faulted"),
             "first_step_ok": m("first_step_ok"), "empty": m("empty"),
             "eq_F_identifiable": m("eq_F", ide), "in_Dstar_nonidentifiable": m("in_Dstar", non),
-            "eq_F_nonidentifiable": m("eq_F", non), "n_identifiable": len(ide)}
+            "eq_F_nonidentifiable": m("eq_F", non), "n_identifiable": len(ide),
+            "no_answer": int(sum(1 for x in rows if not x.get("raw")))}
     json.dump({"args": vars(a), "summary": summ, "rows": rows}, open(a.out, "w"))
     print(json.dumps(summ, indent=1))
 

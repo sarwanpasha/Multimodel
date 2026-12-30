@@ -229,6 +229,8 @@ def run_trial(reader, info, seed, gen_kwargs=None, reps=1):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen2-VL-7B-Instruct")
+    ap.add_argument("--device", default="cuda",
+                    help="'auto' spreads a large model over GPU and CPU memory")
     ap.add_argument("--info", default="split", choices=VARIANTS)
     ap.add_argument("--trials", type=int, default=300)
     ap.add_argument("--seed", type=int, default=0)
@@ -236,7 +238,7 @@ def main():
     ap.add_argument("--reps", type=int, default=1)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    reader = CS.Reader(a.model, device="cuda")
+    reader = CS.Reader(a.model, device=a.device)
     gk = None
     if a.temp > 0:
         gk = dict(do_sample=True, temperature=a.temp, top_p=1.0, top_k=0)

@@ -26,7 +26,7 @@ R = sys.argv[1]
 REV = sys.argv[2] if len(sys.argv) > 2 else None
 OUT = {}
 TAG = {"q2vl2": "Qwen2-VL-2B", "q2vl7": "Qwen2-VL-7B", "q25vl7": "Qwen2.5-VL-7B",
-       "q25vl32": "Qwen2.5-VL-32B", "idf3": "Idefics3-8B", "pix12": "Pixtral-12B"}
+       "q25vl32": "Qwen2.5-VL-32B", "q25vl72": "Qwen2.5-VL-72B", "idf3": "Idefics3-8B", "pix12": "Pixtral-12B"}
 
 
 def load(p):
@@ -180,6 +180,13 @@ for t in ("q2vl7", "q25vl7", "idf3"):
         d[TAG[t]] = (nat, inj)
 cmp["DocVQA_refinedF"] = compare("DocVQA_refinedF", d)
 d = {}
+for t in ("q25vl72",):
+    nat = nat_docvqa("base_docvqa_organic_%s" % t, refine=False)
+    inj = inj_items("base_docvqa_v3_%s" % t)
+    if nat and inj:
+        d[TAG[t]] = (nat, inj)
+cmp["DocVQA_72B"] = compare("DocVQA_72B", d)
+d = {}
 for t in ("q2vl2", "q2vl7", "q25vl7", "idf3"):
     nat = nat_cord(t)
     inj = inj_items("base_cord_v3_%s" % t)
@@ -197,8 +204,10 @@ OUT["natural_vs_injected"] = cmp
 
 # transcripts identical in natural DocVQA
 te = {}
-for t in ("q2vl7", "q25vl7", "idf3"):
+for t in ("q2vl7", "q25vl7", "q25vl72", "idf3"):
     j = load(os.path.join(R, "base_docvqa_organic_%s.json" % t))
+    if not j:
+        continue
     rs = [r for r in rows_of(j) if not r.get("skipped") and r.get("flipped")]
     te[TAG[t]] = {"repairable": len(rs), "transcripts_equal": sum(int(r.get("transcripts_equal", 0)) for r in rs)}
 OUT["docvqa_natural_transcripts_equal"] = te

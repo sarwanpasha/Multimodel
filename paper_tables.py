@@ -97,7 +97,7 @@ def single_step(name, natural=False):
 
 
 TAG = {"q2vl2": "Qwen2-VL-2B", "q2vl7": "Qwen2-VL-7B", "q25vl7": "Qwen2.5-VL-7B",
-       "q25vl32": "Qwen2.5-VL-32B", "idf3": "Idefics3-8B", "pix12": "Pixtral-12B"}
+       "q25vl32": "Qwen2.5-VL-32B", "q25vl72": "Qwen2.5-VL-72B", "idf3": "Idefics3-8B", "pix12": "Pixtral-12B"}
 
 # ---------------------------------------------------------------- injected
 inj = {}

@@ -66,7 +66,7 @@ double faults with D\* = {F}.
 
 | Setting | Script | Notes |
 |---|---|---|
-| Controlled charts | `chart_ctrl.py`, `ctrl_manip.py` | `--info dup`, `codedup`, `split`, or `codeonly`; same fault mechanism in all four; `--temp` and `--reps` for sampled decoding; `ctrl_manip.py` checks what the chart alone and the table alone can answer |
+| Controlled charts | `chart_ctrl.py`, `ctrl_manip.py` | `--info dup`, `codedup`, `split`, or `codeonly`; same fault mechanism in all four; `--temp` and `--reps` for sampled decoding; `ctrl_manip.py` checks what the chart alone and the table alone can answer; `--device auto` splits a model too large for one GPU between GPU and CPU memory |
 | Multi-step chart episodes | `chain_chart.py` | chained lookups so that an early misread changes later steps; `--T` steps, `--n_fault_steps`, `--fault_steps early`; stores every decisive restoration set and the repair-restricted responsibility of each corrupted site |
 | Language-model judges | `judge_attr.py` | scores a local VLM judge (`--judge_model`) or an API judge (`--api deepseek`) against F and D\* on `chain_chart.py` output |
 | DocVQA, injected faults | `docvqa_v3.py` (uses `docvqa_v2.py`) | image and OCR transcript |

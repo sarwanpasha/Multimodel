@@ -52,12 +52,14 @@ def ask(reader, img, table, target, info):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen2-VL-7B-Instruct")
+    ap.add_argument("--device", default="cuda",
+                    help="'auto' spreads a large model over GPU and CPU memory")
     ap.add_argument("--info", default="split", choices=CC.VARIANTS)
     ap.add_argument("--trials", type=int, default=300)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    reader = CS.Reader(a.model, device="cuda")
+    reader = CS.Reader(a.model, device=a.device)
     rows, t0 = [], time.time()
     for i in range(a.trials):
         seed = a.seed + i
